@@ -25,4 +25,30 @@ public class CategorieController {
     public ResponseEntity<List<CategorieResponse>> getAll() {
         return ResponseEntity.ok(categorieService.findAll());
     }
+
+    @GetMapping("/type/{type}")
+    public ResponseEntity<List<CategorieResponse>> getByType(@PathVariable String type) {
+        return ResponseEntity.ok(categorieService.findRootByType(type));
+    }
+
+    @GetMapping("/biens")
+    public ResponseEntity<List<CategorieResponse>> getBiens() {
+        return ResponseEntity.ok(categorieService.findRootByType("BIEN"));
+    }
+
+    @GetMapping("/services")
+    public ResponseEntity<List<CategorieResponse>> getServices() {
+        return ResponseEntity.ok(categorieService.findRootByType("SERVICE"));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<CategorieResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(categorieService.findById(id));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        categorieService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
 }

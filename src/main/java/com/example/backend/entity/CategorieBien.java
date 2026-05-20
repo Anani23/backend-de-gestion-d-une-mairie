@@ -13,11 +13,23 @@ public class CategorieBien {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
-    private String nom; // Changé de 'libelle' à 'nom' pour la cohérence
+    @Column(nullable = false)
+    private String nom;
 
     @Column(length = 500)
     private String description;
+
+    private String image;
+
+    @Column(nullable = false)
+    private String type;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    private CategorieBien parent;
+
+    @OneToMany(mappedBy = "parent", cascade = CascadeType.ALL)
+    private List<CategorieBien> sousCategories;
 
     @OneToMany(mappedBy = "categorie", cascade = CascadeType.ALL)
     private List<BienMunicipal> biens;

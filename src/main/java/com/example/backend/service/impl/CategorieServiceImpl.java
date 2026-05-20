@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -24,6 +25,14 @@ public class CategorieServiceImpl implements ICategorieService {
         CategorieBien categorie = new CategorieBien();
         categorie.setNom(request.nom());
         categorie.setDescription(request.description());
+        categorie.setImage(request.image());
+        categorie.setType(request.type());
+
+        if (request.parentId() != null) {
+            CategorieBien parent = categorieRepository.findById(request.parentId())
+                    .orElseThrow(() -> new RuntimeException("Catégorie parente non trouvée avec l'ID : " + request.parentId()));
+            categorie.setParent(parent);
+        }
 
         CategorieBien saved = categorieRepository.save(categorie);
         return mapToResponse(saved);
@@ -39,9 +48,17 @@ public class CategorieServiceImpl implements ICategorieService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<CategorieResponse> findByType(String type) {
+        return categorieRepository.findByTypeAndParentIsNull(type).stream()
+                .map(this::mapToResponseWithChildren)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public CategorieResponse findById(Long id) {
         return categorieRepository.findById(id)
-                .map(this::mapToResponse)
+                .map(this::mapToResponseWithChildren)
                 .orElseThrow(() -> new RuntimeException("Catégorie non trouvée"));
     }
 
@@ -51,12 +68,33 @@ public class CategorieServiceImpl implements ICategorieService {
         categorieRepository.deleteById(id);
     }
 
-    // Petit helper de mapping interne
     private CategorieResponse mapToResponse(CategorieBien entity) {
         return new CategorieResponse(
                 entity.getId(),
                 entity.getNom(),
-                entity.getDescription()
+                entity.getDescription(),
+                entity.getImage(),
+                entity.getType(),
+                entity.getParent() != null ? entity.getParent().getId() : null,
+                Collections.emptyList()
+        );
+    }
+
+    private CategorieResponse mapToResponseWithChildren(CategorieBien entity) {
+        List<CategorieResponse> children = entity.getSousCategories() != null
+                ? entity.getSousCategories().stream()
+                    .map(this::mapToResponse)
+                    .collect(Collectors.toList())
+                : Collections.emptyList();
+
+        return new CategorieResponse(
+                entity.getId(),
+                entity.getNom(),
+                entity.getDescription(),
+                entity.getImage(),
+                entity.getType(),
+                entity.getParent() != null ? entity.getParent().getId() : null,
+                children
         );
     }
 }

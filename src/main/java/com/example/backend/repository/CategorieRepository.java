@@ -1,11 +1,13 @@
-// CategorieRepository.java
 package com.example.backend.repository;
+
 import com.example.backend.entity.CategorieBien;
-import com.example.backend.entity.PieceJointe;
-import com.example.backend.entity.ServiceMunicipal;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
+
 public interface CategorieRepository extends JpaRepository<CategorieBien, Long> {
+    List<CategorieBien> findByType(String type);
+    List<CategorieBien> findByTypeAndParentIsNull(String type);
 }
 
 

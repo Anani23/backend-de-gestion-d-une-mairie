@@ -2,17 +2,18 @@ package com.example.backend.service.interfaces;
 
 import com.example.backend.dto.request.ReservationRequest;
 import com.example.backend.dto.response.ReservationResponse;
-import java.time.LocalDate;
+import com.example.backend.entity.enums.ReservationStatus;
 import java.util.List;
 
 public interface IReservationService {
-    // --- Actions Citoyen ---
-    ReservationResponse createReservation(ReservationRequest request, String userEmail);
-    List<ReservationResponse> getMyReservations(String userEmail);
+    // Actions Citoyen
+    ReservationResponse createReservation(ReservationRequest request, String email);
+    List<ReservationResponse> getMyReservations(String email);
+    ReservationResponse getReservationById(Long id, String email);
+    void cancelReservation(Long id, String email);
 
-    // --- Actions Agent / Admin ---
+    // Actions Agent (Agenda)
     List<ReservationResponse> getAllReservations();
-    List<ReservationResponse> findPendingReservations();
-    ReservationResponse updateReservationStatus(Long id, String statut);
-    List<ReservationResponse> getReservationsByDate(LocalDate date);
+    List<ReservationResponse> getReservationsByStatus(ReservationStatus status);
+    ReservationResponse updateReservationStatus(Long id, ReservationStatus status);
 }

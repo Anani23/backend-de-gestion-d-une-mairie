@@ -1,15 +1,22 @@
 package com.example.backend.entity;
 
 import com.example.backend.entity.audit.DateAudit;
-import com.example.backend.entity.enums.StatutDossier;
+import com.example.backend.entity.enums.StatutRdv;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
+
 import java.time.LocalDateTime;
 
 @Entity
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor
+@Table(name = "rendez_vous")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class RendezVous extends DateAudit {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -24,15 +31,21 @@ public class RendezVous extends DateAudit {
     private String motif;
 
     @Enumerated(EnumType.STRING)
-    private StatutDossier statut = StatutDossier.EN_ATTENTE;
+    @Builder.Default
+    private StatutRdv statut = StatutRdv.EN_ATTENTE;
 
-    // Le citoyen qui a pris le rendez-vous
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "citoyen_id", nullable = false)
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "password", "roles"})
     private User citoyen;
 
-    // Le bien ou l'infrastructure réservée (optionnel si c'est un RDV bureau)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bien_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private BienMunicipal bien;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "dossier_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private DossierAdministratif dossier;
 }

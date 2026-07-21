@@ -3,60 +3,129 @@ package com.example.backend.service.impl;
 import com.example.backend.dto.request.CategorieRequest;
 import com.example.backend.dto.response.CategorieResponse;
 import com.example.backend.entity.CategorieBien;
+import com.example.backend.mapper.CategorieMapper;
 import com.example.backend.repository.CategorieRepository;
 import com.example.backend.service.interfaces.ICategorieService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class CategorieServiceImpl implements ICategorieService {
 
-    private final CategorieRepository categorieRepository;
+    private final CategorieRepository repository;
+    private final CategorieMapper mapper;
 
+    // =========================
+    // CREATE / UPDATE (WITH FILE)
+    // =========================
     @Override
-    @Transactional
-    public CategorieResponse save(CategorieRequest request) {
-        CategorieBien categorie = new CategorieBien();
-        categorie.setNom(request.nom());
-        categorie.setDescription(request.description());
+    public CategorieResponse saveWithFile(CategorieRequest request, MultipartFile file) {
 
-        CategorieBien saved = categorieRepository.save(categorie);
-        return mapToResponse(saved);
+        CategorieBien entity;
+
+        // UPDATE
+        if (request.getId() != null) {
+            entity = repository.findById(request.getId())
+                    .orElseThrow(() -> new RuntimeException("Catégorie introuvable avec id: " + request.getId()));
+        }
+        // CREATE
+        else {
+            entity = new CategorieBien();
+        }
+
+        // MAP BASIC FIELDS
+        mapper.updateEntity(entity, request);
+
+        // =========================
+        // PARENT CATEGORY
+        // =========================
+        if (request.getParentId() != null) {
+            CategorieBien parent = repository.findById(request.getParentId())
+                    .orElseThrow(() -> new RuntimeException("Parent introuvable"));
+            entity.setParent(parent);
+        } else {
+            entity.setParent(null);
+        }
+
+        // =========================
+        // IMAGE HANDLING
+        // =========================
+        if (file != null && !file.isEmpty()) {
+            try {
+                // Ici tu peux remplacer par ton FileStorageService si tu en as un
+                String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+                file.transferTo(new java.io.File("uploads/" + fileName));
+                entity.setImage(fileName);
+            } catch (Exception e) {
+                throw new RuntimeException("Erreur upload image catégorie", e);
+            }
+        }
+
+        CategorieBien saved = repository.save(entity);
+        return mapper.toResponse(saved);
     }
 
+    // =========================
+    // GET ALL
+    // =========================
     @Override
-    @Transactional(readOnly = true)
     public List<CategorieResponse> findAll() {
-        return categorieRepository.findAll().stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+        return repository.findAll()
+                .stream()
+                .map(mapper::toResponse)
+                .toList();
     }
 
+    // =========================
+    // TREE (BIENS / SERVICES)
+    // =========================
     @Override
-    @Transactional(readOnly = true)
+    public List<CategorieResponse> findTree(String type) {
+
+        List<CategorieBien> roots;
+
+        if (type != null && !type.isBlank()) {
+            roots = repository.findByParentIsNullAndTypeIgnoreCase(type);
+        } else {
+            roots = repository.findByParentIsNull();
+        }
+
+        return roots.stream()
+                .map(mapper::toResponse)
+                .toList();
+    }
+
+    // =========================
+    // GET BY ID
+    // =========================
+    @Override
     public CategorieResponse findById(Long id) {
-        return categorieRepository.findById(id)
-                .map(this::mapToResponse)
-                .orElseThrow(() -> new RuntimeException("Catégorie non trouvée"));
+
+        CategorieBien entity = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Catégorie introuvable"));
+
+        return mapper.toResponse(entity);
     }
 
+    // =========================
+    // DELETE
+    // =========================
     @Override
-    @Transactional
     public void delete(Long id) {
-        categorieRepository.deleteById(id);
-    }
 
-    // Petit helper de mapping interne
-    private CategorieResponse mapToResponse(CategorieBien entity) {
-        return new CategorieResponse(
-                entity.getId(),
-                entity.getNom(),
-                entity.getDescription()
-        );
+        CategorieBien entity = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Catégorie introuvable"));
+
+        // sécurité : empêcher suppression si sous-catégories
+        if (entity.getSousCategories() != null && !entity.getSousCategories().isEmpty()) {
+            throw new RuntimeException("Impossible de supprimer : catégorie contient des sous-catégories");
+        }
+
+        repository.delete(entity);
     }
 }

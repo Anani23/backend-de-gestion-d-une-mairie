@@ -1,0 +1,79 @@
+package com.example.backend.controller;
+
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.ResponseEntity;
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/files")
+@CrossOrigin("*")
+public class FileUploadController {
+
+    // Chemin où les fichiers seront stockés
+    private final String UPLOAD_DIR = "uploads/pdf/";
+
+    @PostMapping("/upload-pdf")
+    public ResponseEntity<String> uploadFile(@RequestParam("file") MultipartFile file) {
+        try {
+            // Créer le dossier s'il n'existe pas
+            Path uploadPath = Paths.get(UPLOAD_DIR);
+            if (!Files.exists(uploadPath)) {
+                Files.createDirectories(uploadPath);
+            }
+
+            // Générer un nom unique pour éviter les doublons
+            String fileName = UUID.randomUUID().toString() + "_" + file.getOriginalFilename();
+            Path filePath = uploadPath.resolve(fileName);
+
+            // Enregistrer le fichier
+            Files.copy(file.getInputStream(), filePath);
+
+            // Retourner le chemin (ou l'URL) pour le stocker en base de données
+            return ResponseEntity.ok("/api/files/display/" + fileName);
+
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().body("Erreur lors de l'upload : " + e.getMessage());
+        }
+    }
+
+    @GetMapping("/display/{fileName}")
+    public ResponseEntity<Resource> displayFile(@PathVariable String fileName) {
+        try {
+            Path filePath = Paths.get(UPLOAD_DIR).resolve(fileName).normalize();
+
+            // Empêche toute évasion du dossier d'upload (ex: ../../etc)
+            if (!filePath.startsWith(Paths.get(UPLOAD_DIR).normalize())) {
+                return ResponseEntity.badRequest().build();
+            }
+
+            Resource resource = new UrlResource(filePath.toUri());
+            if (!resource.exists() || !resource.isReadable()) {
+                return ResponseEntity.notFound().build();
+            }
+
+            String contentType = Files.probeContentType(filePath);
+
+            return ResponseEntity.ok()
+                    .contentType(contentType != null ? MediaType.parseMediaType(contentType) : MediaType.APPLICATION_PDF)
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            ContentDisposition.inline().filename(fileName).build().toString())
+                    .body(resource);
+
+        } catch (MalformedURLException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+}

@@ -5,11 +5,24 @@ import com.example.backend.dto.response.ServiceMunicipalResponse;
 import java.util.List;
 
 public interface IMunicipalService {
+    // Récupérer tous les services
     List<ServiceMunicipalResponse> findAll();
-    ServiceMunicipalResponse findById(Long id); // Ajouté
-    List<ServiceMunicipalResponse> searchByName(String query); // Ajouté
+
+    // Trouver un service par son ID
+    ServiceMunicipalResponse findById(Long id);
+
+    // Créer un nouveau service municipal
     ServiceMunicipalResponse save(ServiceMunicipalRequest request);
-    ServiceMunicipalResponse update(Long id, ServiceMunicipalRequest request); // Ajouté
+
+    // Mettre à jour un service existant
+    ServiceMunicipalResponse update(Long id, ServiceMunicipalRequest request);
+
+    // Supprimer un service
     void delete(Long id);
-    long countAll(); // Ajouté
+
+    // Compter le nombre total de services (pour tes statistiques admin)
+    long countAll();
+
+    // Rechercher des services par nom (pour ta barre de recherche Angular)
+    List<ServiceMunicipalResponse> searchByName(String query);
 }

@@ -1,13 +1,21 @@
 package com.example.backend.entity;
 
 import com.example.backend.entity.audit.DateAudit;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor
+@Table(name = "biens_municipaux")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class BienMunicipal extends DateAudit {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false)
@@ -20,9 +28,20 @@ public class BienMunicipal extends DateAudit {
 
     private double prixLocation;
 
+    @Builder.Default
     private boolean disponible = true;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    // Liste des moyens de paiement acceptés, séparés par des virgules (ex: "MIXX_YAS,MOOV_MONEY,CASH")
+    @Column(name = "moyens_paiement")
+    private String moyensPaiement;
+
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "categorie_id")
+    @JsonIgnoreProperties({
+            "biens",
+            "services",
+            "sousCategories",
+            "parent"
+    })
     private CategorieBien categorie;
 }

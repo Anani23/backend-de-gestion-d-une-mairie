@@ -1,7 +1,10 @@
 package com.example.backend.entity.enums;
 
 public enum RoleType {
-    ROLE_CITOYEN,
+
+    ROLE_SUPER_ADMIN,
+    ROLE_ADMIN,
     ROLE_AGENT,
-    ROLE_ADMIN
+    ROLE_CITOYEN
+
 }

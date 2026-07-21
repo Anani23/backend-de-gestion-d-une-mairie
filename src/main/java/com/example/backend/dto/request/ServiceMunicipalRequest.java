@@ -1,18 +1,21 @@
 package com.example.backend.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
 
-public record ServiceMunicipalRequest(
-        @NotBlank(message = "Le nom du service est obligatoire")
-        String nom,
+@Data
+public class ServiceMunicipalRequest {
 
-        @NotBlank(message = "La description est obligatoire")
-        String description,
+    private String nom;
 
-        String pieceAFournir
-) {
-    // Getters pour la compatibilité avec l'implémentation du service
-    public String getNom() { return nom; }
-    public String getDescription() { return description; }
-    public String getPieceAFournir() { return pieceAFournir; }
+    private String description;
+
+    private boolean actif;
+
+    private Long categorieId;
+
+    private String piecesPath;
+
+    private double prix;
+
+    private String moyensPaiement;
 }

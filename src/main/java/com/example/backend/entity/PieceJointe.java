@@ -16,13 +16,14 @@ public class PieceJointe extends DateAudit {
     private Long id;
 
     @Column(nullable = false)
-    private String nom; // Ex: "cni_recto.pdf"
+    private String nom;
 
-    @Column(nullable = false)
-    private String typeDocument; // Ex: "IDENTITE", "RESIDENCE"
+    @Column(name = "type_document")
+    private String typeDocument;
 
-    @Column(nullable = false)
-    private String fileUrl; // Chemin d'accès au fichier sur le serveur
+    @Lob
+    @Column(name = "data", columnDefinition = "LONGBLOB", nullable = false)
+    private byte[] data;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "dossier_id", nullable = false)

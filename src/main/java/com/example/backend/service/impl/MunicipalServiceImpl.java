@@ -2,7 +2,9 @@ package com.example.backend.service.impl;
 
 import com.example.backend.dto.request.ServiceMunicipalRequest;
 import com.example.backend.dto.response.ServiceMunicipalResponse;
+import com.example.backend.entity.CategorieBien;
 import com.example.backend.entity.ServiceMunicipal;
+import com.example.backend.repository.CategorieRepository;
 import com.example.backend.repository.ServiceMunicipalRepository;
 import com.example.backend.service.interfaces.IMunicipalService;
 import lombok.RequiredArgsConstructor;
@@ -16,79 +18,108 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MunicipalServiceImpl implements IMunicipalService {
 
-    private final ServiceMunicipalRepository serviceRepository;
+    private final ServiceMunicipalRepository repository;
+    private final CategorieRepository categorieRepository;
 
     @Override
     @Transactional(readOnly = true)
     public List<ServiceMunicipalResponse> findAll() {
-        return serviceRepository.findAll().stream()
+        return repository.findAll()
+                .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ServiceMunicipalResponse findById(Long id) {
-        return serviceRepository.findById(id)
+    public ServiceMunicipalResponse findById( Long id) {
+        return repository.findById(id)
                 .map(this::mapToResponse)
-                .orElseThrow(() -> new RuntimeException("Service municipal introuvable avec l'ID : " + id));
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ServiceMunicipalResponse> searchByName(String query) {
-        return serviceRepository.findAll().stream()
-                .filter(s -> s.getNom().toLowerCase().contains(query.toLowerCase()))
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+                .orElseThrow(() -> new RuntimeException("Service municipal non trouvé avec l'ID : " + id));
     }
 
     @Override
     @Transactional
-    public ServiceMunicipalResponse save(ServiceMunicipalRequest request) {
-        ServiceMunicipal service = ServiceMunicipal.builder()
-                .nom(request.nom()) // Utilisation directe du record
-                .description(request.description())
-                .pieceAFournir(request.pieceAFournir())
-                .actif(true)
+    public ServiceMunicipalResponse save( ServiceMunicipalRequest request) {
+        // On récupère la catégorie associée via l'ID envoyé par le Front
+         CategorieBien cat = categorieRepository.findById(request.getCategorieId())
+                .orElseThrow(() -> new RuntimeException("Catégorie de bien introuvable"));
+
+        ServiceMunicipal s = ServiceMunicipal.builder()
+                .nom(request.getNom())
+                .description(request.getDescription())
+                .actif(request.isActif())
+                .piecesPath(request.getPiecesPath())
+                .prix(request.getPrix())
+                .moyensPaiement(request.getMoyensPaiement())
+                .categorieBien(cat) // Utilisation du champ corrigé
                 .build();
-        return mapToResponse(serviceRepository.save(service));
+
+        return mapToResponse(repository.save(s));
     }
 
     @Override
     @Transactional
-    public ServiceMunicipalResponse update(Long id, ServiceMunicipalRequest request) {
-        ServiceMunicipal existing = serviceRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Mise à jour impossible : Service ID " + id + " inexistant."));
+    public ServiceMunicipalResponse update( Long id,  ServiceMunicipalRequest request) {
+         ServiceMunicipal s = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Service introuvable"));
 
-        existing.setNom(request.nom());
-        existing.setDescription(request.description());
-        existing.setPieceAFournir(request.pieceAFournir());
+        s.setNom(request.getNom());
+        s.setDescription(request.getDescription());
+        s.setActif(request.isActif());
+        s.setPiecesPath(request.getPiecesPath());
+        s.setPrix(request.getPrix());
+        s.setMoyensPaiement(request.getMoyensPaiement());
 
-        return mapToResponse(serviceRepository.save(existing));
-    }
-
-    @Override
-    @Transactional
-    public void delete(Long id) {
-        if (!serviceRepository.existsById(id)) {
-            throw new RuntimeException("Suppression impossible : Le service ID " + id + " n'existe pas.");
+        // Mise à jour de la catégorie si nécessaire
+        if (request.getCategorieId() != null) {
+            CategorieBien cat = categorieRepository.findById(request.getCategorieId())
+                    .orElseThrow(() -> new RuntimeException("Nouvelle catégorie introuvable"));
+            s.setCategorieBien(cat);
         }
-        serviceRepository.deleteById(id);
+
+        return mapToResponse(repository.save(s));
+    }
+
+    @Override
+    @Transactional
+    public void delete( Long id) {
+        if (!repository.existsById(id)) {
+            throw new RuntimeException("Impossible de supprimer : Service inexistant");
+        }
+        repository.deleteById(id);
     }
 
     @Override
     @Transactional(readOnly = true)
     public long countAll() {
-        return serviceRepository.count();
+        return repository.count();
     }
 
-    private ServiceMunicipalResponse mapToResponse(ServiceMunicipal service) {
+    @Override
+    @Transactional(readOnly = true)
+    public List<ServiceMunicipalResponse> searchByName(String query) {
+        return repository.findByNomContainingIgnoreCase(query)
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Méthode privée pour transformer une Entité (DB) en DTO (JSON pour le Front)
+     */
+    private ServiceMunicipalResponse mapToResponse(ServiceMunicipal s) {
         return ServiceMunicipalResponse.builder()
-                .id(service.getId())
-                .nom(service.getNom())
-                .description(service.getDescription())
-                .pieceAFournir(service.getPieceAFournir())
+                .id(s.getId())
+                .nom(s.getNom())
+                .description(s.getDescription())
+                .actif(s.isActif())
+                .piecesPath(s.getPiecesPath())
+                .prix(s.getPrix())
+                .moyensPaiement(s.getMoyensPaiement())
+                // On extrait l'ID et le Nom de la catégorie pour simplifier le travail d'Angular
+                .categorieId(s.getCategorieBien() != null ? s.getCategorieBien().getId() : null)
+                .categorieNom(s.getCategorieBien() != null ? s.getCategorieBien().getNom() : "Non classé")
                 .build();
     }
 }

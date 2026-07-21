@@ -1,0 +1,8 @@
+target/
+uploads/
+*.log
+.mvn/
+mvnw
+mvnw.cmd
+.idea/
+*.iml

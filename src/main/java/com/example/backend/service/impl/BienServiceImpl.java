@@ -8,15 +8,16 @@ import com.example.backend.mapper.BienMapper;
 import com.example.backend.repository.BienRepository;
 import com.example.backend.repository.CategorieRepository;
 import com.example.backend.service.interfaces.IBienService;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class BienServiceImpl implements IBienService {
 
     private final BienRepository bienRepository;
@@ -26,78 +27,109 @@ public class BienServiceImpl implements IBienService {
     @Override
     @Transactional(readOnly = true)
     public List<BienResponse> findAllAvailable() {
-        return bienRepository.findByDisponibleTrue().stream()
+
+        return bienRepository.findByDisponibleTrue()
+                .stream()
                 .map(bienMapper::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public BienResponse findById(Long id) {
-        return bienRepository.findById(id)
-                .map(bienMapper::toResponse)
-                .orElseThrow(() -> new RuntimeException("Bien municipal introuvable avec l'ID : " + id));
+    public BienResponse findById( Long id) {
+
+         BienMunicipal bien = bienRepository.findByIdWithCategorie(id)
+                .orElseThrow(() ->
+                        new EntityNotFoundException(
+                                "Bien municipal introuvable : " + id
+                        ));
+
+        return bienMapper.toResponse(bien);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<BienResponse> findByCategorie(Long categorieId) {
-        return bienRepository.findAll().stream()
-                .filter(b -> b.getCategorie() != null && b.getCategorie().getId().equals(categorieId))
+    public List<BienResponse> findByCategorie( Long categorieId) {
+
+        return bienRepository.findByCategorieId(categorieId)
+                .stream()
                 .map(bienMapper::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<BienResponse> searchByName(String query) {
-        return bienRepository.findAll().stream()
-                .filter(b -> b.getNom().toLowerCase().contains(query.toLowerCase()))
+
+        return bienRepository.searchByNom(query)
+                .stream()
                 .map(bienMapper::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
-    @Transactional
-    public BienResponse save(BienRequest request) {
+    public BienResponse save( BienRequest request) {
+
+         CategorieBien categorie = categorieRepository.findById(request.categorieId())
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Catégorie introuvable")
+                );
+
         BienMunicipal bien = bienMapper.toEntity(request);
-        CategorieBien cat = categorieRepository.findById(request.categorieId())
-                .orElseThrow(() -> new RuntimeException("Catégorie ID " + request.categorieId() + " introuvable."));
-        bien.setCategorie(cat);
-        return bienMapper.toResponse(bienRepository.save(bien));
+
+        bien.setCategorie(categorie);
+
+        BienMunicipal saved = bienRepository.save(bien);
+
+        return bienMapper.toResponse(saved);
     }
 
     @Override
-    @Transactional
-    public BienResponse update(Long id, BienRequest request) {
-        return bienRepository.findById(id)
-                .map(existing -> {
-                    bienMapper.updateEntityFromDto(request, existing);
-                    if (existing.getCategorie() == null || !existing.getCategorie().getId().equals(request.categorieId())) {
-                        CategorieBien newCat = categorieRepository.findById(request.categorieId())
-                                .orElseThrow(() -> new RuntimeException("Nouvelle catégorie introuvable."));
-                        existing.setCategorie(newCat);
-                    }
-                    return bienMapper.toResponse(bienRepository.save(existing));
-                })
-                .orElseThrow(() -> new RuntimeException("Le bien avec l'ID " + id + " n'existe pas."));
+    public BienResponse update( Long id,  BienRequest request) {
+
+         BienMunicipal existing = bienRepository.findById(id)
+                .orElseThrow(() ->
+                        new EntityNotFoundException(
+                                "Bien introuvable : " + id
+                        ));
+
+         CategorieBien categorie = categorieRepository.findById(request.categorieId())
+                .orElseThrow(() ->
+                        new EntityNotFoundException("Catégorie introuvable")
+                );
+
+        bienMapper.updateEntityFromDto(request, existing);
+
+        existing.setCategorie(categorie);
+
+        BienMunicipal updated = bienRepository.save(existing);
+
+        return bienMapper.toResponse(updated);
     }
 
     @Override
-    @Transactional
     public void updateAvailability(Long id, boolean disponible) {
+
         BienMunicipal bien = bienRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Bien introuvable."));
+                .orElseThrow(() ->
+                        new EntityNotFoundException(
+                                "Bien introuvable : " + id
+                        ));
+
         bien.setDisponible(disponible);
+
         bienRepository.save(bien);
     }
 
     @Override
-    @Transactional
-    public void delete(Long id) {
+    public void delete( Long id) {
+
         if (!bienRepository.existsById(id)) {
-            throw new RuntimeException("Suppression impossible : ID " + id + " inexistant.");
+            throw new EntityNotFoundException(
+                    "Bien introuvable : " + id
+            );
         }
+
         bienRepository.deleteById(id);
     }
 

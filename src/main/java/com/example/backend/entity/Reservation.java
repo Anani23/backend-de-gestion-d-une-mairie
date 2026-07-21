@@ -1,32 +1,39 @@
 package com.example.backend.entity;
 
+import com.example.backend.entity.audit.DateAudit;
+import com.example.backend.entity.enums.ReservationStatus;
 import jakarta.persistence.*;
 import lombok.*;
+
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "reservations")
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
-public class Reservation {
+public class Reservation extends DateAudit {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
     private LocalDateTime dateDebut;
 
-    @Column(nullable = false)
     private LocalDateTime dateFin;
 
-    private String statut; // ex: EN_ATTENTE, VALIDE, REFUSE
+    private String motif;
 
-    @ManyToOne
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    private ReservationStatus statut = ReservationStatus.EN_ATTENTE;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "citoyen_id")
     private User citoyen;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bien_id")
-    private BienMunicipal bien; // CORRIGÉ : Type changé de CategorieBien à BienMunicipal
+    private BienMunicipal bien;
 }

@@ -18,4 +18,9 @@ COPY --from=build /app/target/*.jar app.jar
 RUN mkdir -p /app/uploads
 
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+
+# Le service a été tué pour dépassement mémoire sur l'hébergeur (conteneur à mémoire
+# limitée) : on plafonne explicitement le tas et le metaspace, et on utilise le
+# Serial GC (moins gourmand en mémoire native que le G1GC par défaut) plutôt que de
+# laisser la JVM s'auto-dimensionner sur une fraction de la RAM totale de la machine hôte.
+ENTRYPOINT ["java", "-Xmx350m", "-XX:MaxMetaspaceSize=150m", "-XX:+UseSerialGC", "-jar", "app.jar"]

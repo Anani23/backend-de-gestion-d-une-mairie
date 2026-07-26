@@ -57,9 +57,12 @@ public class CategorieServiceImpl implements ICategorieService {
         // =========================
         if (file != null && !file.isEmpty()) {
             try {
-                // Ici tu peux remplacer par ton FileStorageService si tu en as un
+                java.nio.file.Path uploadDir = java.nio.file.Paths.get("uploads");
+                if (!java.nio.file.Files.exists(uploadDir)) {
+                    java.nio.file.Files.createDirectories(uploadDir);
+                }
                 String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
-                file.transferTo(new java.io.File("uploads/" + fileName));
+                file.transferTo(uploadDir.resolve(fileName));
                 entity.setImage(fileName);
             } catch (Exception e) {
                 throw new RuntimeException("Erreur upload image catégorie", e);

@@ -14,6 +14,7 @@ import com.example.backend.security.JwtTokenProvider;
 import com.example.backend.service.interfaces.IAuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -76,7 +77,7 @@ public class AuthServiceImpl implements IAuthService {
                 .orElseThrow(() -> new RuntimeException("Utilisateur introuvable"));
 
         if (user.getEnabled() == null || !user.getEnabled()) {
-            throw new RuntimeException("Compte non activé");
+            throw new DisabledException("Compte non activé");
         }
 
         String token = tokenProvider.generateToken(

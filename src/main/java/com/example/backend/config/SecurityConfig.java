@@ -59,6 +59,10 @@ public class SecurityConfig {
                         // Espace Public - Exploration du patrimoine et catalogue des services (sans authentification)
                         .requestMatchers(HttpMethod.GET, "/api/publics/**").permitAll()
 
+                        // La page Actualités est routée comme publique côté frontend (aucune garde de connexion) :
+                        // la lecture doit donc l'être aussi côté API.
+                        .requestMatchers(HttpMethod.GET, "/api/actualites", "/api/actualites/**").permitAll()
+
                         // Webhook CinetPay : appelé directement par les serveurs CinetPay (aucun JWT)
                         .requestMatchers(HttpMethod.POST, "/api/payments/webhook/cinetpay").permitAll()
 

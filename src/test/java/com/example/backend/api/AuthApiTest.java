@@ -42,11 +42,10 @@ class AuthApiTest extends BaseApiTest {
             }
             """.formatted(uniqueEmail("hacker"));
 
-        // AuthServiceImpl.register refuse explicitement l'auto-inscription en ADMIN/SUPER_ADMIN.
-        // La BadRequestException levee n'est pas mappee dans GlobalExceptionHandler et remonte
-        // donc comme 500 (comportement actuel constate, pas un 400 comme le nom le suggererait).
+        // AuthServiceImpl.register refuse explicitement l'auto-inscription en ADMIN/SUPER_ADMIN
+        // via BadRequestException, desormais mappee en 400 par GlobalExceptionHandler.
         mockMvc.perform(post("/api/auth/register").contentType("application/json").content(body))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -59,7 +58,7 @@ class AuthApiTest extends BaseApiTest {
             """.formatted(uniqueEmail("badrole"));
 
         mockMvc.perform(post("/api/auth/register").contentType("application/json").content(body))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -71,11 +70,10 @@ class AuthApiTest extends BaseApiTest {
             { "email": "%s", "password": "not-the-password" }
             """.formatted(email);
 
-        // AuthenticationManager.authenticate() leve BadCredentialsException, non mappee
-        // specifiquement dans GlobalExceptionHandler -> remonte comme 500 (constate),
-        // pas comme un 401 propre. A corriger un jour cote backend, teste ici tel quel.
+        // AuthenticationManager.authenticate() leve BadCredentialsException, desormais
+        // mappee en 401 propre par GlobalExceptionHandler.
         mockMvc.perform(post("/api/auth/login").contentType("application/json").content(body))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

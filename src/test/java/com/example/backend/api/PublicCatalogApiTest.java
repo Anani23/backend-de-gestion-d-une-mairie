@@ -53,4 +53,12 @@ class PublicCatalogApiTest extends BaseApiTest {
         mockMvc.perform(get("/api/admin/services-municipaux"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void actualitesGet_isPublic() throws Exception {
+        // La page Actualites du frontend est routee comme publique : la lecture doit
+        // fonctionner sans JWT (regression corrigee dans SecurityConfig).
+        mockMvc.perform(get("/api/actualites"))
+                .andExpect(status().isOk());
+    }
 }

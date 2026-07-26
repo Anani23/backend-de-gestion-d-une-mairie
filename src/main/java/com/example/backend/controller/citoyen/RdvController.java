@@ -27,44 +27,25 @@ public class RdvController {
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody RdvRequest request, Principal principal) {
-        try {
-            log.info("=== DÉBUT create RDV ===");
-            log.info("Principal: {}", principal);
-            
-            if (principal == null || principal.getName() == null) {
-                log.warn("Utilisateur non authentifié");
-                Map<String, String> error = new HashMap<>();
-                error.put("error", "Utilisateur non authentifié");
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
-            }
-            
-            log.info("Email: {}", principal.getName());
-            log.info("Request motif: {}", request.getMotif());
-            log.info("Request dateDebut: {}", request.getDateDebut());
-            
-            if (request.getMotif() == null || request.getMotif().trim().isEmpty()) {
-                Map<String, String> error = new HashMap<>();
-                error.put("error", "Le motif est obligatoire");
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
-            }
-            
-            if (request.getDateDebut() == null || request.getDateDebut().trim().isEmpty()) {
-                Map<String, String> error = new HashMap<>();
-                error.put("error", "La date de début est obligatoire");
-                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
-            }
-            
-            RdvResponse response = rdvService.creerRendezVous(request, principal.getName());
-            log.info("RDV créé avec succès: {}", response);
-            log.info("=== FIN create RDV ===");
-            return ResponseEntity.ok(response);
-            
-        } catch (Exception e) {
-            log.error("Erreur création RDV: {}", e.getMessage(), e);
+        if (principal == null || principal.getName() == null) {
+            log.warn("Utilisateur non authentifié");
             Map<String, String> error = new HashMap<>();
-            error.put("error", e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
+            error.put("error", "Utilisateur non authentifié");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
         }
+
+        if (request.getMotif() == null || request.getMotif().trim().isEmpty()) {
+            Map<String, String> error = new HashMap<>();
+            error.put("error", "Le motif est obligatoire");
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        }
+
+        // La validation du format/de l'ordre des dates (obligatoire, pas dans le passe,
+        // dateFin > dateDebut) est faite dans RdvServiceImpl.creerRendezVous, qui leve
+        // une BadRequestException mappee en 400 par GlobalExceptionHandler.
+        RdvResponse response = rdvService.creerRendezVous(request, principal.getName());
+        log.info("RDV créé avec succès, id={}", response.getId());
+        return ResponseEntity.ok(response);
     }
 
     @GetMapping("/mes-rdvs")

@@ -6,6 +6,8 @@ import com.example.backend.entity.BienMunicipal;
 import com.example.backend.entity.Reservation;
 import com.example.backend.entity.User;
 import com.example.backend.entity.enums.ReservationStatus;
+import com.example.backend.exception.BadRequestException;
+import com.example.backend.exception.ConflictException;
 import com.example.backend.mapper.ReservationMapper;
 import com.example.backend.repository.BienRepository;
 import com.example.backend.repository.ReservationRepository;
@@ -15,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -36,11 +39,27 @@ public class ReservationServiceImpl implements IReservationService {
         BienMunicipal bien = bienRepository.findById(request.getBienId())
                 .orElseThrow(() -> new RuntimeException("Bien municipal non trouvé avec l'ID : " + request.getBienId()));
 
+        LocalDateTime dateDebut = request.getDateDebut();
+        LocalDateTime dateFin = request.getDateFin();
+
+        if (dateDebut == null || dateFin == null) {
+            throw new BadRequestException("Les dates de début et de fin sont obligatoires");
+        }
+        if (dateDebut.isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("La date de début ne peut pas être dans le passé");
+        }
+        if (!dateFin.isAfter(dateDebut)) {
+            throw new BadRequestException("La date de fin doit être postérieure à la date de début");
+        }
+        if (!reservationRepository.findOverlapping(bien.getId(), dateDebut, dateFin).isEmpty()) {
+            throw new ConflictException("Ce bien est déjà réservé sur ce créneau");
+        }
+
         Reservation res = Reservation.builder()
                 .citoyen(user)
                 .bien(bien)
-                .dateDebut(request.getDateDebut())
-                .dateFin(request.getDateFin())
+                .dateDebut(dateDebut)
+                .dateFin(dateFin)
                 .motif(request.getMotif())
                 .statut(ReservationStatus.EN_ATTENTE)
                 .build();

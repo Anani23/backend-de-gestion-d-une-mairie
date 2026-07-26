@@ -42,6 +42,18 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(errorDetails, HttpStatus.BAD_REQUEST);
     }
 
+    // Conflit avec l'etat actuel des donnees (ex: creneau deja reserve)
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorDetails> handleConflictException(ConflictException exception, WebRequest webRequest) {
+        ErrorDetails errorDetails = new ErrorDetails(
+                LocalDateTime.now(),
+                exception.getMessage(),
+                webRequest.getDescription(false),
+                HttpStatus.CONFLICT.value()
+        );
+        return new ResponseEntity<>(errorDetails, HttpStatus.CONFLICT);
+    }
+
     // Identifiants invalides a la connexion (AuthenticationManager.authenticate) : 401, pas 500
     @ExceptionHandler({BadCredentialsException.class, AuthenticationServiceException.class})
     public ResponseEntity<ErrorDetails> handleBadCredentialsException(RuntimeException exception, WebRequest webRequest) {

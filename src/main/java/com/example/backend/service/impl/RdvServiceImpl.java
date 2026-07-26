@@ -6,6 +6,7 @@ import com.example.backend.entity.DossierAdministratif;
 import com.example.backend.entity.RendezVous;
 import com.example.backend.entity.User;
 import com.example.backend.entity.enums.StatutRdv;
+import com.example.backend.exception.BadRequestException;
 import com.example.backend.repository.DossierRepository;
 import com.example.backend.repository.RendezVousRepository;
 import com.example.backend.repository.UserRepository;
@@ -17,10 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;  // ← AJOUTER CET IMPORT
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -35,46 +35,47 @@ public class RdvServiceImpl implements IRdvService {
     @Override
     @Transactional
     public RdvResponse creerRendezVous(RdvRequest request, String email) {
-        try {
-            log.info("Création d'un rendez-vous pour l'email: {}", email);
-            
-            if (email == null || email.trim().isEmpty()) {
-                throw new RuntimeException("Email non fourni");
-            }
-            
-            User citoyen = userRepository.findByEmail(email)
-                    .orElseThrow(() -> new RuntimeException("Citoyen non trouvé avec l'email: " + email));
+        log.info("Création d'un rendez-vous pour l'email: {}", email);
 
-            DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-            LocalDateTime dateDebut = LocalDateTime.parse(request.getDateDebut(), formatter);
-            LocalDateTime dateFin = request.getDateFin() != null && !request.getDateFin().isEmpty() ? 
-                    LocalDateTime.parse(request.getDateFin(), formatter) : 
-                    dateDebut.plusMinutes(30);
-
-            DossierAdministratif dossier = null;
-            if (request.getDossierId() != null) {
-                dossier = dossierRepository.findById(request.getDossierId())
-                        .orElseThrow(() -> new RuntimeException("Dossier non trouvé avec l'ID: " + request.getDossierId()));
-            }
-
-            RendezVous rdv = RendezVous.builder()
-                    .motif(request.getMotif())
-                    .dateDebut(dateDebut)
-                    .dateFin(dateFin)
-                    .citoyen(citoyen)
-                    .dossier(dossier)
-                    .statut(StatutRdv.EN_ATTENTE)
-                    .build();
-
-            RendezVous savedRdv = rdvRepository.save(rdv);
-            log.info("Rendez-vous créé avec succès. ID: {}", savedRdv.getId());
-            
-            return mapToResponse(savedRdv);
-            
-        } catch (Exception e) {
-            log.error("Erreur lors de la création du rendez-vous: {}", e.getMessage(), e);
-            throw new RuntimeException("Erreur lors de la création du rendez-vous: " + e.getMessage());
+        if (email == null || email.trim().isEmpty()) {
+            throw new BadRequestException("Email non fourni");
         }
+
+        User citoyen = userRepository.findByEmail(email)
+                .orElseThrow(() -> new BadRequestException("Citoyen non trouvé avec l'email: " + email));
+
+        LocalDateTime dateDebut = request.getDateDebut();
+        if (dateDebut == null) {
+            throw new BadRequestException("La date de début est obligatoire");
+        }
+        if (dateDebut.isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("La date de début ne peut pas être dans le passé");
+        }
+
+        LocalDateTime dateFin = request.getDateFin() != null ? request.getDateFin() : dateDebut.plusMinutes(30);
+        if (!dateFin.isAfter(dateDebut)) {
+            throw new BadRequestException("La date de fin doit être postérieure à la date de début");
+        }
+
+        DossierAdministratif dossier = null;
+        if (request.getDossierId() != null) {
+            dossier = dossierRepository.findById(request.getDossierId())
+                    .orElseThrow(() -> new BadRequestException("Dossier non trouvé avec l'ID: " + request.getDossierId()));
+        }
+
+        RendezVous rdv = RendezVous.builder()
+                .motif(request.getMotif())
+                .dateDebut(dateDebut)
+                .dateFin(dateFin)
+                .citoyen(citoyen)
+                .dossier(dossier)
+                .statut(StatutRdv.EN_ATTENTE)
+                .build();
+
+        RendezVous savedRdv = rdvRepository.save(rdv);
+        log.info("Rendez-vous créé avec succès. ID: {}", savedRdv.getId());
+
+        return mapToResponse(savedRdv);
     }
 
     @Override

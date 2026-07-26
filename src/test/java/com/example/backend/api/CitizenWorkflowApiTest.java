@@ -142,4 +142,94 @@ class CitizenWorkflowApiTest extends BaseApiTest {
         mockMvc.perform(post("/api/rdvs").contentType("application/json").header(AUTHORIZATION, bearer(token)).content(createBody))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void rdv_pastDate_isRejected() throws Exception {
+        String token = registerAndLogin("ROLE_CITOYEN", uniqueEmail("rdv-past"));
+        String createBody = """
+            {"motif": "Depot de dossier", "dateDebut": "2020-01-01T09:00:00"}
+            """;
+
+        mockMvc.perform(post("/api/rdvs").contentType("application/json").header(AUTHORIZATION, bearer(token)).content(createBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rdv_dateFinBeforeDateDebut_isRejected() throws Exception {
+        String token = registerAndLogin("ROLE_CITOYEN", uniqueEmail("rdv-order"));
+        String createBody = """
+            {"motif": "Depot de dossier", "dateDebut": "2027-02-01T09:00:00", "dateFin": "2027-02-01T08:00:00"}
+            """;
+
+        mockMvc.perform(post("/api/rdvs").contentType("application/json").header(AUTHORIZATION, bearer(token)).content(createBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rdv_withoutDateFin_defaultsTo30Minutes() throws Exception {
+        String token = registerAndLogin("ROLE_CITOYEN", uniqueEmail("rdv-default"));
+        String createBody = """
+            {"motif": "Depot de dossier", "dateDebut": "2027-02-01T09:00:00"}
+            """;
+
+        mockMvc.perform(post("/api/rdvs").contentType("application/json").header(AUTHORIZATION, bearer(token)).content(createBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dateFin").value("2027-02-01T09:30:00"));
+    }
+
+    @Test
+    void reservation_pastDate_isRejected() throws Exception {
+        Long bienId = createBienAsAdmin();
+        String token = registerAndLogin("ROLE_CITOYEN", uniqueEmail("resa-past"));
+        String createBody = """
+            {"bienId": %d, "dateDebut": "2020-01-15T10:00:00", "dateFin": "2020-01-15T14:00:00", "motif": "Test"}
+            """.formatted(bienId);
+
+        mockMvc.perform(post("/api/citoyen/reservations")
+                        .contentType("application/json").header(AUTHORIZATION, bearer(token)).content(createBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reservation_dateFinBeforeDateDebut_isRejected() throws Exception {
+        Long bienId = createBienAsAdmin();
+        String token = registerAndLogin("ROLE_CITOYEN", uniqueEmail("resa-order"));
+        String createBody = """
+            {"bienId": %d, "dateDebut": "2027-01-15T14:00:00", "dateFin": "2027-01-15T10:00:00", "motif": "Test"}
+            """.formatted(bienId);
+
+        mockMvc.perform(post("/api/citoyen/reservations")
+                        .contentType("application/json").header(AUTHORIZATION, bearer(token)).content(createBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void reservation_overlappingSameBien_isRejectedWithConflict() throws Exception {
+        Long bienId = createBienAsAdmin();
+        String tokenA = registerAndLogin("ROLE_CITOYEN", uniqueEmail("resa-overlap-a"));
+        String tokenB = registerAndLogin("ROLE_CITOYEN", uniqueEmail("resa-overlap-b"));
+
+        String firstBody = """
+            {"bienId": %d, "dateDebut": "2027-05-10T10:00:00", "dateFin": "2027-05-10T14:00:00", "motif": "Premiere reservation"}
+            """.formatted(bienId);
+        mockMvc.perform(post("/api/citoyen/reservations")
+                        .contentType("application/json").header(AUTHORIZATION, bearer(tokenA)).content(firstBody))
+                .andExpect(status().isCreated());
+
+        // Chevauche partiellement le premier creneau (12h-16h chevauche 10h-14h)
+        String overlappingBody = """
+            {"bienId": %d, "dateDebut": "2027-05-10T12:00:00", "dateFin": "2027-05-10T16:00:00", "motif": "Chevauchement"}
+            """.formatted(bienId);
+        mockMvc.perform(post("/api/citoyen/reservations")
+                        .contentType("application/json").header(AUTHORIZATION, bearer(tokenB)).content(overlappingBody))
+                .andExpect(status().isConflict());
+
+        // Un creneau strictement apres le premier (le meme jour, plus tard) doit passer
+        String nonOverlappingBody = """
+            {"bienId": %d, "dateDebut": "2027-05-10T15:00:00", "dateFin": "2027-05-10T18:00:00", "motif": "Sans chevauchement"}
+            """.formatted(bienId);
+        mockMvc.perform(post("/api/citoyen/reservations")
+                        .contentType("application/json").header(AUTHORIZATION, bearer(tokenB)).content(nonOverlappingBody))
+                .andExpect(status().isCreated());
+    }
 }

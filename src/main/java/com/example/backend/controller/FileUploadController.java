@@ -63,6 +63,9 @@ public class FileUploadController {
             }
 
             String contentType = Files.probeContentType(filePath);
+            if (contentType == null) {
+                contentType = guessContentTypeFromExtension(fileName);
+            }
 
             return ResponseEntity.ok()
                     .contentType(contentType != null ? MediaType.parseMediaType(contentType) : MediaType.APPLICATION_PDF)
@@ -75,5 +78,17 @@ public class FileUploadController {
         } catch (IOException e) {
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    // Files.probeContentType renvoie souvent null pour .webp/.jfif sur ce JVM,
+    // donc on retombe sur l'extension plutot que de servir une image en PDF.
+    private String guessContentTypeFromExtension(String fileName) {
+        String lower = fileName.toLowerCase();
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".jfif")) return "image/jpeg";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        return null;
     }
 }

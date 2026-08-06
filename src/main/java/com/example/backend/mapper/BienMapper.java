@@ -24,6 +24,18 @@ public class BienMapper {
                 .build();
     }
 
+    // Meme prefixe que CategorieMapper : les images de categorie sont
+    // stockees en base sous forme de simple nom de fichier.
+    private static final String IMAGE_BASE_PATH = "/api/files/display/";
+
+    private String formatImage(String rawImage) {
+        if (rawImage == null || rawImage.isBlank()) return null;
+        if (rawImage.startsWith("http") || rawImage.startsWith("/api/") || rawImage.startsWith("data:")) {
+            return rawImage;
+        }
+        return IMAGE_BASE_PATH + rawImage;
+    }
+
     public BienResponse toResponse(BienMunicipal entity) {
 
         if (entity == null) {
@@ -49,7 +61,7 @@ public class BienMapper {
                 entity.getMoyensPaiement(),
 
                 entity.getCategorie() != null
-                        ? entity.getCategorie().getImage()
+                        ? formatImage(entity.getCategorie().getImage())
                         : null
         );
     }

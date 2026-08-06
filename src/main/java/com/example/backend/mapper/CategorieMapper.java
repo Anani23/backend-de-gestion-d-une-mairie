@@ -9,8 +9,9 @@ import java.util.Collections;
 @Component
 public class CategorieMapper {
 
-    // Préfixe correspondant à ta WebConfig pour servir les fichiers
-    private final String IMAGE_BASE_PATH = "/api/v1/files/";
+    // Préfixe du endpoint public réel (WebConfig + SecurityConfig), qui sert
+    // déjà uploads/pdf/ publiquement — /api/v1/files/ n'était relié à rien.
+    private final String IMAGE_BASE_PATH = "/api/files/display/";
 
     public CategorieResponse toResponse(CategorieBien entity) {
         if (entity == null) return null;

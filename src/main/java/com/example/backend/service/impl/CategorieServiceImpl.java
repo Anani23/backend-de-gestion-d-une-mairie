@@ -57,7 +57,10 @@ public class CategorieServiceImpl implements ICategorieService {
         // =========================
         if (file != null && !file.isEmpty()) {
             try {
-                java.nio.file.Path uploadDir = java.nio.file.Paths.get("uploads");
+                // Reutilise le meme dossier / endpoint public que les pieces jointes
+                // (uploads/pdf/ servi publiquement via /api/files/display/**), car
+                // /api/v1/files/** ne correspond a aucun handler ni regle de securite.
+                java.nio.file.Path uploadDir = java.nio.file.Paths.get("uploads/pdf/");
                 if (!java.nio.file.Files.exists(uploadDir)) {
                     java.nio.file.Files.createDirectories(uploadDir);
                 }

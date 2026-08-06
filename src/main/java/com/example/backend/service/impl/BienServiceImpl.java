@@ -12,7 +12,11 @@ import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 
 @Service
@@ -68,7 +72,7 @@ public class BienServiceImpl implements IBienService {
     }
 
     @Override
-    public BienResponse save( BienRequest request) {
+    public BienResponse save( BienRequest request, MultipartFile file) {
 
          CategorieBien categorie = categorieRepository.findById(request.categorieId())
                 .orElseThrow(() ->
@@ -79,13 +83,17 @@ public class BienServiceImpl implements IBienService {
 
         bien.setCategorie(categorie);
 
+        if (file != null && !file.isEmpty()) {
+            bien.setImage(storeImage(file));
+        }
+
         BienMunicipal saved = bienRepository.save(bien);
 
         return bienMapper.toResponse(saved);
     }
 
     @Override
-    public BienResponse update( Long id,  BienRequest request) {
+    public BienResponse update( Long id,  BienRequest request, MultipartFile file) {
 
          BienMunicipal existing = bienRepository.findById(id)
                 .orElseThrow(() ->
@@ -102,9 +110,29 @@ public class BienServiceImpl implements IBienService {
 
         existing.setCategorie(categorie);
 
+        if (file != null && !file.isEmpty()) {
+            existing.setImage(storeImage(file));
+        }
+
         BienMunicipal updated = bienRepository.save(existing);
 
         return bienMapper.toResponse(updated);
+    }
+
+    // Meme dossier / endpoint public que les images de categorie et les pieces
+    // jointes (uploads/pdf/ servi via /api/files/display/**).
+    private String storeImage(MultipartFile file) {
+        try {
+            Path uploadDir = Paths.get("uploads/pdf/");
+            if (!Files.exists(uploadDir)) {
+                Files.createDirectories(uploadDir);
+            }
+            String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+            file.transferTo(uploadDir.resolve(fileName));
+            return fileName;
+        } catch (Exception e) {
+            throw new RuntimeException("Erreur upload image du bien", e);
+        }
     }
 
     @Override

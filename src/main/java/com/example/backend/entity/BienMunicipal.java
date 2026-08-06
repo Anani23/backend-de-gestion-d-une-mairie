@@ -35,6 +35,10 @@ public class BienMunicipal extends DateAudit {
     @Column(name = "moyens_paiement")
     private String moyensPaiement;
 
+    // Image propre au bien (nom de fichier uniquement). Si absente, on retombe
+    // sur l'image de la categorie (voir BienMapper).
+    private String image;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "categorie_id")
     @JsonIgnoreProperties({

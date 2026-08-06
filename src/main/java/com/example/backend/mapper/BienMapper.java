@@ -42,6 +42,10 @@ public class BienMapper {
             return null;
         }
 
+        String rawImage = entity.getImage() != null
+                ? entity.getImage()
+                : (entity.getCategorie() != null ? entity.getCategorie().getImage() : null);
+
         return new BienResponse(
                 entity.getId(),
                 entity.getNom(),
@@ -60,9 +64,7 @@ public class BienMapper {
                 entity.isDisponible(),
                 entity.getMoyensPaiement(),
 
-                entity.getCategorie() != null
-                        ? formatImage(entity.getCategorie().getImage())
-                        : null
+                formatImage(rawImage)
         );
     }
 

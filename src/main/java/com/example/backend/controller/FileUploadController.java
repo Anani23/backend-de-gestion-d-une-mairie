@@ -1,5 +1,6 @@
 package com.example.backend.controller;
 
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.ContentDisposition;
@@ -59,7 +60,14 @@ public class FileUploadController {
 
             Resource resource = new UrlResource(filePath.toUri());
             if (!resource.exists() || !resource.isReadable()) {
-                return ResponseEntity.notFound().build();
+                // Repli sur les images d'exemple embarquees dans le jar (src/main/resources/seed-images) :
+                // elles restent disponibles meme si le repertoire d'upload est vide (redemarrage avec un
+                // mauvais repertoire courant, redeploiement qui reinitialise le volume ephemere, etc.).
+                Resource seed = new ClassPathResource("seed-images/" + fileName);
+                if (!seed.exists() || !seed.isReadable()) {
+                    return ResponseEntity.notFound().build();
+                }
+                resource = seed;
             }
 
             String contentType = Files.probeContentType(filePath);
